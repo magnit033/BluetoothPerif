@@ -155,7 +155,7 @@ final class BLEPeripheralController: NSObject, ObservableObject {
 }
 
 extension BLEPeripheralController: CBPeripheralManagerDelegate {
-    nonisolated func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
+    func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         DispatchQueue.main.async {
             self.setBluetoothState(peripheral.state)
         }
@@ -171,7 +171,7 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
         peripheral.startAdvertising(advertisingData())
     }
 
-    nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+    func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
         if let restoredServices = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBService],
            let matchingService = restoredServices.first(where: { $0.uuid == Self.serviceUUID }),
            let restoredCharacteristic = matchingService.characteristics?.first(where: { $0.uuid == Self.characteristicUUID }) as? CBMutableCharacteristic {
@@ -189,7 +189,7 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
         }
     }
 
-    nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: (any Error)?) {
+    func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: (any Error)?) {
         guard error == nil else { return }
         guard service.uuid == Self.serviceUUID else { return }
 
@@ -198,7 +198,7 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
         }
     }
 
-    nonisolated func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {
+    func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {
         DispatchQueue.main.async {
             self.isAdvertising = error == nil && peripheral.isAdvertising
             if let error {
@@ -207,7 +207,7 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
         }
     }
 
-    nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
         guard request.characteristic.uuid == Self.characteristicUUID else {
             peripheral.respond(to: request, withResult: .attributeNotFound)
             return
@@ -218,7 +218,7 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
         peripheral.respond(to: request, withResult: .success)
     }
 
-    nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         guard !requests.isEmpty else { return }
 
         for request in requests {
