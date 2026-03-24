@@ -17,6 +17,7 @@ final class BLEPeripheralController: NSObject, ObservableObject {
 
     private var peripheralManager: CBPeripheralManager?
     private var mutableCharacteristic: CBMutableCharacteristic?
+    private var isServiceAdded = false
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     private override init() {
@@ -74,7 +75,7 @@ final class BLEPeripheralController: NSObject, ObservableObject {
     private func configureServiceIfNeeded() {
         guard let manager = peripheralManager else { return }
 
-        if manager.services?.contains(where: { $0.uuid == Self.serviceUUID }) == true {
+        if isServiceAdded {
             return
         }
 
@@ -89,6 +90,7 @@ final class BLEPeripheralController: NSObject, ObservableObject {
         service.characteristics = [characteristic]
 
         mutableCharacteristic = characteristic
+        isServiceAdded = true
         manager.add(service)
     }
 
@@ -161,6 +163,10 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
         }
 
         guard peripheral.state == .poweredOn else {
+            if peripheral.state == .resetting {
+                mutableCharacteristic = nil
+                isServiceAdded = false
+            }
             DispatchQueue.main.async {
                 self.isAdvertising = false
             }
@@ -176,6 +182,7 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
            let matchingService = restoredServices.first(where: { $0.uuid == Self.serviceUUID }),
            let restoredCharacteristic = matchingService.characteristics?.first(where: { $0.uuid == Self.characteristicUUID }) as? CBMutableCharacteristic {
             mutableCharacteristic = restoredCharacteristic
+            isServiceAdded = true
         }
 
         let wasAdvertising = dict[CBPeripheralManagerRestoredStateAdvertisementDataKey] != nil
@@ -190,8 +197,15 @@ extension BLEPeripheralController: CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: (any Error)?) {
-        guard error == nil else { return }
         guard service.uuid == Self.serviceUUID else { return }
+        guard error == nil else {
+            isServiceAdded = false
+            mutableCharacteristic = nil
+            DispatchQueue.main.async {
+                self.appendRestoreEvent("Service add error: \(error!.localizedDescription)")
+            }
+            return
+        }
 
         if peripheral.state == .poweredOn && !peripheral.isAdvertising {
             peripheral.startAdvertising(advertisingData())
